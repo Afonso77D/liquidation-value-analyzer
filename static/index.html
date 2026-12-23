@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>清算价值分析台 · A股财报测算</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">清</div>
+        <div>
+          <h1>清算价值分析台</h1>
+          <p>A 股财报 · 科目清算折扣测算</p>
+        </div>
+      </div>
+      <button id="btn-industry" class="btn ghost-light">行业折扣表</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="search-card">
+      <div class="search-box">
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.55 13.45l4.25 4.25 1.41-1.41-4.25-4.25A7.5 7.5 0 0 0 10.5 3Zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z" fill="currentColor"/></svg>
+          <input id="code-input" type="text" inputmode="search" placeholder="输入 A 股代码或名称，如 600519 / 贵州茅台" autocomplete="off" spellcheck="false">
+        </div>
+        <button id="btn-analyze" class="btn primary">开始分析</button>
+        <div id="suggest" class="suggest hidden"></div>
+      </div>
+      <div class="examples">
+        <span class="muted">示例</span>
+        <button class="chip" data-code="600519">贵州茅台 600519</button>
+        <button class="chip" data-code="000858">五粮液 000858</button>
+        <button class="chip" data-code="300750">宁德时代 300750</button>
+        <button class="chip" data-code="000002">万科A 000002</button>
+        <button class="chip" data-code="688981">中芯国际 688981</button>
+      </div>
+      <div id="error-box" class="error hidden"></div>
+    </section>
+
+    <div id="loading" class="loading hidden">
+      <span class="spinner"></span><span id="loading-text">正在抓取财报并测算…</span>
+    </div>
+
+    <div id="result" class="hidden">
+      <!-- 公司信息 -->
+      <section class="card company">
+        <div class="company-main">
+          <div>
+            <h2 id="co-name"></h2>
+            <div class="company-tags">
+              <span id="co-code" class="tag mono"></span>
+              <span id="co-industry" class="tag"></span>
+              <span id="co-report" class="tag"></span>
+              <span id="co-statement" class="tag subtle"></span>
+            </div>
+          </div>
+          <div class="company-quote">
+            <div><span class="muted">最新价</span><strong id="co-price" class="mono"></strong></div>
+            <div><span class="muted">总市值</span><strong id="co-mcap" class="mono"></strong></div>
+          </div>
+        </div>
+        <div class="company-controls">
+          <label class="field">报告期
+            <select id="sel-report"></select>
+          </label>
+          <label class="field">匹配行业
+            <select id="sel-industry"></select>
+          </label>
+          <span id="match-hint" class="hint"></span>
+        </div>
+        <div id="warning-box" class="warning hidden"></div>
+      </section>
+
+      <!-- 核心指标 -->
+      <section class="kpi-grid" id="kpi-grid"></section>
+
+      <!-- 明细表 -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>清算价值测算明细</h3>
+            <p class="sub">一般区间 = 行业折扣下限 ~ 上限；粗略估值 = 行业折扣均值 · 折扣率可按行手动调整</p>
+          </div>
+          <button id="btn-reset-overrides" class="btn ghost small hidden">恢复行业默认折扣</button>
+        </div>
+        <div class="table-wrap">
+          <table id="detail-table" class="detail-table">
+            <thead>
+              <tr>
+                <th class="col-name">科目</th>
+                <th class="col-cat">分类</th>
+                <th class="num">账面金额<br><span class="th-sub">亿元</span></th>
+                <th class="rate-th">折扣率 %<br><span class="th-sub">低 · 均值 · 高</span></th>
+                <th class="num">清算价值 · 低<br><span class="th-sub">亿元</span></th>
+                <th class="num mean-col">清算价值 · 均值<br><span class="th-sub">亿元</span></th>
+                <th class="num">清算价值 · 高<br><span class="th-sub">亿元</span></th>
+              </tr>
+            </thead>
+            <tbody id="detail-body"></tbody>
+          </table>
+        </div>
+        <p class="footnote">
+          折扣率为该科目账面价值预计可变现的比例。「其他」类科目（商誉、长期股权投资、预付款项、其他应收款等）默认按 0% 计，可在行内直接改成你判断的比例。
+        </p>
+      </section>
+
+      <!-- 清算净值推导 -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>清算净值推导</h3>
+            <p class="sub">清算后资产 − 总负债 − 少数股东权益 = 归属母公司股东的清算价值</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>项目</th>
+                <th class="num">低</th>
+                <th class="num mean-col">均值（粗略估值）</th>
+                <th class="num">高</th>
+              </tr>
+            </thead>
+            <tbody id="summary-body"></tbody>
+          </table>
+        </div>
+        <div id="compare-strip" class="compare-strip"></div>
+      </section>
+
+      <!-- 口径说明 -->
+      <section class="card">
+        <div class="card-head"><div><h3>口径说明</h3></div></div>
+        <ul class="notes">
+          <li><b>货币资金 / 交易性金融资产：100%</b>　按账面全额计入（交易性金融资产按财报公允价值）。</li>
+          <li><b>应收账款（已提取坏账损失）：75%～90%，粗略均值 80%</b>　按行业资产质量调整：消费/白酒类回款好取上限，建筑/军工/新能源等长账期行业取下限。</li>
+          <li><b>存货（成本价与市场价孰低）：50%～75%，粗略均值 66%</b>　按行业变现能力调整：白酒基酒、大宗商品可取高，服装、电子、内容类取低。</li>
+          <li><b>固定资产 / 在建工程 / 投资性房地产 / 无形资产等：1%～50%，粗略均值 15%</b>　重资产、带土地资源的行业取高，轻资产、专用设备行业取低。</li>
+          <li>未在经典清算口径内的科目（商誉、长期股权投资、递延税资产、预付款项、其他应收款等）默认 0%；「其他未单列资产（轧差）」用于让科目合计与报表总资产对齐，同样默认 0%。</li>
+          <li>行业折扣区间为经验估计值，非官方统计数据，可在右上角「行业折扣表」中修改并保存到本地。</li>
+          <li>银行 / 保险 / 证券的资产负债表不区分流动与非流动，且资产以金融资产为主，标准清算折扣口径不适用，结果仅供参考。</li>
+          <li>财报数据与行情来自东方财富公开接口，存在延迟与口径差异；本工具仅用于研究，不构成投资建议。</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">数据来源：东方财富公开接口 · 本地运行 · 仅供研究参考，不构成投资建议</div>
+  </footer>
+
+  <!-- 行业折扣表编辑弹窗 -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <h2 id="modal-title">行业折扣表</h2>
+          <p>每组依次填写 下限 / 粗略均值 / 上限（%）。保存后写入本地 data/industries.json，仅影响本机。</p>
+        </div>
+        <button id="btn-close-modal" class="icon-btn" title="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="industry-editor"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-add-industry" class="btn ghost small">+ 新增行业</button>
+        <button id="btn-reset-industry" class="btn ghost small">恢复默认</button>
+        <span class="spacer"></span>
+        <button id="btn-cancel-modal" class="btn ghost">取消</button>
+        <button id="btn-save-industry" class="btn primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
